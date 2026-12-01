@@ -366,10 +366,12 @@ mod tests {
         pool.hits = u64::MAX;
         pool.pin(1, |_| Ok(()), |_, _| Ok(())).unwrap();
         assert_eq!(pool.stats().hits, u64::MAX);
+        pool.unpin(frame).unwrap();
         pool.misses = u64::MAX;
+        pool.evictions = u64::MAX;
         pool.pin(2, |_| Ok(()), |_, _| Ok(())).unwrap();
         assert_eq!(pool.stats().misses, u64::MAX);
-        assert_eq!(pool.stats().evictions, 1);
+        assert_eq!(pool.stats().evictions, u64::MAX);
     }
 
     #[test]
