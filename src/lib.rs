@@ -61,6 +61,8 @@ pub enum Error {
     Load,
     /// `flush` rejected a dirty page. That page is still resident.
     Flush,
+    /// Pin count would overflow its u32 representation.
+    PinOverflow,
 }
 
 impl core::fmt::Display for Error {
@@ -72,6 +74,7 @@ impl core::fmt::Display for Error {
             Error::Checksum => "page checksum mismatch",
             Error::Load => "page load failed",
             Error::Flush => "dirty page flush failed",
+            Error::PinOverflow => "frame pin count overflow",
         })
     }
 }
@@ -205,7 +208,10 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
     {
         if let Some(index) = self.find(id) {
             let frame = &mut self.frames[index];
-            frame.pins = frame.pins.saturating_add(1);
+            let Some(next_pins) = frame.pins.checked_add(1) else {
+                return Err(Error::PinOverflow);
+            };
+            frame.pins = next_pins;
             frame.referenced = true;
             self.hits += 1;
             return Ok(index);
@@ -255,6 +261,7 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
     pub fn mark_dirty(&mut self, frame: usize) -> Result<(), Error> {
         let frame = self.frame_mut_pinned(frame)?;
         frame.dirty = true;
+        frame.referenced = true;
         Ok(())
     }
 
@@ -289,6 +296,7 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
         let digest = crc32(&frame.bytes[..PAGE - 4]);
         frame.bytes[PAGE - 4..].copy_from_slice(&digest.to_le_bytes());
         frame.dirty = true;
+        frame.referenced = true;
         Ok(())
     }
 
