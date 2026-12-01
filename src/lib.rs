@@ -366,7 +366,7 @@ mod tests {
         pool.hits = u64::MAX;
         pool.pin(1, |_| Ok(()), |_, _| Ok(())).unwrap();
         assert_eq!(pool.stats().hits, u64::MAX);
-        pool.unpin(frame).unwrap();
+        pool.unpin_all();
         pool.misses = u64::MAX;
         pool.evictions = u64::MAX;
         pool.pin(2, |_| Ok(()), |_, _| Ok(())).unwrap();
