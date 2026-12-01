@@ -213,7 +213,7 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
             };
             frame.pins = next_pins;
             frame.referenced = true;
-            self.hits += 1;
+            self.hits = self.hits.saturating_add(1);
             return Ok(index);
         }
 
@@ -224,7 +224,7 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
                     return Err(Error::Flush);
                 }
                 self.frames[index].dirty = false;
-                self.flushes += 1;
+                self.flushes = self.flushes.saturating_add(1);
             }
         }
 
@@ -240,9 +240,9 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
         self.frames[index].dirty = false;
         self.frames[index].referenced = true;
         if replaced.is_some() {
-            self.evictions += 1;
+            self.evictions = self.evictions.saturating_add(1);
         }
-        self.misses += 1;
+        self.misses = self.misses.saturating_add(1);
         self.hand = (index + 1) % FRAMES;
         Ok(index)
     }
@@ -357,6 +357,20 @@ impl<const PAGE: usize, const FRAMES: usize> Default for Pool<PAGE, FRAMES> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn statistics_counters_saturate_instead_of_wrapping() {
+        let mut pool: Pool<64, 1> = Pool::new();
+        pool.pin(1, |_| Ok(()), |_, _| Ok(())).unwrap();
+        pool.hits = u64::MAX;
+        pool.pin(1, |_| Ok(()), |_, _| Ok(())).unwrap();
+        assert_eq!(pool.stats().hits, u64::MAX);
+        pool.misses = u64::MAX;
+        pool.pin(2, |_| Ok(()), |_, _| Ok(())).unwrap();
+        assert_eq!(pool.stats().misses, u64::MAX);
+        assert_eq!(pool.stats().evictions, 1);
+    }
 
     #[test]
     fn pin_count_overflow_is_rejected_without_mutating_state() {
