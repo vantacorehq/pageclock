@@ -353,3 +353,21 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
 impl<const PAGE: usize, const FRAMES: usize> Default for Pool<PAGE, FRAMES> {
     fn default() -> Self { Self::new() }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pin_count_overflow_is_rejected_without_mutating_state() {
+        let mut pool: Pool<64, 1> = Pool::new();
+        let frame = pool.pin(1, |_| Ok(()), |_, _| Ok(())).unwrap();
+        pool.frames[frame].pins = u32::MAX;
+        assert_eq!(
+            pool.pin(1, |_| Ok(()), |_, _| Ok(())),
+            Err(Error::PinOverflow)
+        );
+        assert_eq!(pool.pin_count(frame), Some(u32::MAX));
+        assert_eq!(pool.stats().hits, 0);
+    }
+}
