@@ -17,6 +17,7 @@ Rust 1.100 made custom allocators stable for `Vec` and `Box`. That is the heap. 
 * Second chance. A hit sets a reference bit. The clock clears it once and only then reuses the frame.
 * Dirty tracking. [`Pool::bytes_mut`](src/lib.rs) marks the frame dirty. Eviction calls your `flush` with the exact image before the frame is reused.
 * Failed flush leaves the resident page in place. Failed load does not evict.
+* `Pool::flush_all` writes every resident dirty frame without evicting it or changing pin counts; use it for orderly shutdown.
 * CRC-32 trailer (ISO-HDLC) via [`Pool::seal`](src/lib.rs) / [`Pool::verify`](src/lib.rs). The known answer `crc32(b"123456789") == 0xCBF43926` is tested.
 * The directory is a scan of frame headers. There is no side hash table to desynchronise. A miss is dominated by your `load`, not by a few thousand header checks.
 
@@ -51,6 +52,7 @@ fn main() -> Result<(), pageclock::Error> {
     pool.seal(frame)?;
     pool.verify(frame)?;
     pool.unpin(frame)?;
+    pool.flush_all(|_page_id, _image| Ok(()))?;
     Ok(())
 }
 ```
