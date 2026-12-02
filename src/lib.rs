@@ -247,6 +247,30 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
         Ok(index)
     }
 
+    /// Flush every resident dirty page without evicting it or changing pin counts.
+    ///
+    /// If a callback fails, already-flushed frames stay clean and the failing
+    /// frame plus all later dirty frames remain dirty.
+    pub fn flush_all<F>(&mut self, mut flush: F) -> Result<usize, Error>
+    where
+        F: FnMut(PageId, &[u8]) -> Result<(), ()>,
+    {
+        let mut flushed = 0usize;
+        for frame in &mut self.frames {
+            let Some(id) = frame.page else {
+                continue;
+            };
+            if !frame.dirty {
+                continue;
+            }
+            flush(id, &frame.bytes).map_err(|_| Error::Flush)?;
+            frame.dirty = false;
+            self.flushes = self.flushes.saturating_add(1);
+            flushed += 1;
+        }
+        Ok(flushed)
+    }
+
     /// Drop one pin. The page stays resident until the clock reuses the frame.
     pub fn unpin(&mut self, frame: usize) -> Result<(), Error> {
         let frame = self.frames.get_mut(frame).ok_or(Error::BadFrame)?;
