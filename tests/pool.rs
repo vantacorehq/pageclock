@@ -234,3 +234,45 @@ fn new_introspection_methods() {
     pool.reset_stats();
     assert_eq!(pool.stats().hits, 0);
 }
+
+#[test]
+fn flush_all_persists_dirty_pages_without_unpinning_or_evicting() {
+    let mut pool: Pool<32, 2> = Pool::new();
+    let first = pool.pin(1, load_id(1), ok_flush).unwrap();
+    pool.bytes_mut(first).unwrap()[8] = 0xAA;
+    pool.unpin(first).unwrap();
+    let second = pool.pin(2, load_id(2), ok_flush).unwrap();
+    pool.mark_dirty(second).unwrap();
+
+    let mut flushed = Vec::new();
+    assert_eq!(
+        pool.flush_all(|id, bytes| {
+            flushed.push((id, bytes[8]));
+            Ok(())
+        }),
+        Ok(2)
+    );
+    assert_eq!(flushed, vec![(1, 0xAA), (2, 0)]);
+    assert_eq!(pool.dirty_count(), 0);
+    assert_eq!(pool.pins(second).unwrap(), 1);
+    assert_eq!(pool.stats().flushes, 2);
+}
+
+#[test]
+fn flush_all_stops_on_failure_and_keeps_failed_page_dirty() {
+    let mut pool: Pool<32, 2> = Pool::new();
+    let first = pool.pin(1, load_id(1), ok_flush).unwrap();
+    pool.mark_dirty(first).unwrap();
+    pool.unpin(first).unwrap();
+    let second = pool.pin(2, load_id(2), ok_flush).unwrap();
+    pool.mark_dirty(second).unwrap();
+
+    assert_eq!(
+        pool.flush_all(|id, _| if id == 1 { Ok(()) } else { Err(()) }),
+        Err(Error::Flush)
+    );
+    assert!(!pool.is_dirty(first).unwrap());
+    assert!(pool.is_dirty(second).unwrap());
+    assert_eq!(pool.stats().flushes, 1);
+}
+
