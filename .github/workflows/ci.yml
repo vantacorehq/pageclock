@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -22,5 +22,7 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test all targets
         run: cargo test --all-targets
+      - name: Test optimized release profile
+        run: cargo test --release --all-targets
       - name: Verify no-default-features build
         run: cargo check --no-default-features --lib
