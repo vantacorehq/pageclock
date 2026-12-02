@@ -76,7 +76,7 @@ dirty victim -> flush(id, bytes) must return Ok before the frame is reused
 cargo test
 ```
 
-The suite covers hits, pin counts, the full-pool refusal, second chance, exact dirty bytes, a flush that fails, a load that fails, clean eviction, checksum tampering, and a 200-step churn that checks every resident image.
+The suite also covers explicit shutdown flushing, partial flush failure, hits, pin counts, full-pool refusal, second chance, exact dirty bytes, failed load/flush, clean eviction, checksum tampering and a 200-step resident-image churn.
 
 ## License
 
