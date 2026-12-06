@@ -217,10 +217,27 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
             return Ok(index);
         }
 
-        let index = self.select_victim()?;
+        // Victim selection advances the clock hand and clears second-chance
+        // bits. Preserve that metadata until the replacement load succeeds.
+        let old_hand = self.hand;
+        let old_referenced = core::array::from_fn(|i| self.frames[i].referenced);
+        let index = match self.select_victim() {
+            Ok(index) => index,
+            Err(error) => {
+                self.hand = old_hand;
+                for (frame, referenced) in self.frames.iter_mut().zip(old_referenced) {
+                    frame.referenced = referenced;
+                }
+                return Err(error);
+            }
+        };
         if let Some(old_id) = self.frames[index].page {
             if self.frames[index].dirty {
                 if flush(old_id, &self.frames[index].bytes).is_err() {
+                    self.hand = old_hand;
+                    for (frame, referenced) in self.frames.iter_mut().zip(old_referenced) {
+                        frame.referenced = referenced;
+                    }
                     return Err(Error::Flush);
                 }
                 self.frames[index].dirty = false;
@@ -230,6 +247,10 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
 
         self.scratch = [0; PAGE];
         if load(&mut self.scratch).is_err() {
+            self.hand = old_hand;
+            for (frame, referenced) in self.frames.iter_mut().zip(old_referenced) {
+                frame.referenced = referenced;
+            }
             return Err(Error::Load);
         }
 
@@ -382,6 +403,23 @@ impl<const PAGE: usize, const FRAMES: usize> Default for Pool<PAGE, FRAMES> {
 mod tests {
     use super::*;
 
+
+    #[test]
+    fn failed_load_restores_clock_selection_metadata() {
+        let mut pool: Pool<16, 1> = Pool::new();
+        let frame = pool.pin(1, |_| Ok(()), |_, _| Ok(())).unwrap();
+        pool.unpin(frame).unwrap();
+        pool.frames[frame].referenced = true;
+        let hand = pool.hand;
+
+        assert_eq!(
+            pool.pin(2, |_| Err(()), |_, _| Ok(())),
+            Err(Error::Load)
+        );
+        assert_eq!(pool.hand, hand);
+        assert!(pool.frames[frame].referenced);
+        assert_eq!(pool.page_id(frame), Ok(1));
+    }
 
     #[test]
     fn statistics_counters_saturate_instead_of_wrapping() {
