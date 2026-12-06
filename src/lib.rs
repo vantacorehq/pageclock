@@ -220,7 +220,7 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
         // Victim selection advances the clock hand and clears second-chance
         // bits. Preserve that metadata until the replacement load succeeds.
         let old_hand = self.hand;
-        let old_referenced = core::array::from_fn(|i| self.frames[i].referenced);
+        let old_referenced: [bool; FRAMES] = core::array::from_fn(|i| self.frames[i].referenced);
         let index = match self.select_victim() {
             Ok(index) => index,
             Err(error) => {
