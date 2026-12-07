@@ -153,8 +153,12 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
         }
     }
 
-    pub const fn page_size(&self) -> usize { PAGE }
-    pub const fn frame_count(&self) -> usize { FRAMES }
+    pub const fn page_size(&self) -> usize {
+        PAGE
+    }
+    pub const fn frame_count(&self) -> usize {
+        FRAMES
+    }
 
     pub fn stats(&self) -> Stats {
         Stats {
@@ -167,7 +171,10 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
 
     /// How many frames currently hold a page, pinned or not.
     pub fn resident_count(&self) -> usize {
-        self.frames.iter().filter(|frame| frame.page.is_some()).count()
+        self.frames
+            .iter()
+            .filter(|frame| frame.page.is_some())
+            .count()
     }
 
     /// Returns true if `id` currently occupies a frame.
@@ -187,7 +194,10 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
 
     /// How many resident frames are dirty.
     pub fn dirty_count(&self) -> usize {
-        self.frames.iter().filter(|f| f.page.is_some() && f.dirty).count()
+        self.frames
+            .iter()
+            .filter(|f| f.page.is_some() && f.dirty)
+            .count()
     }
 
     /// Unpin every frame. Useful for orderly shutdown / testing.
@@ -401,7 +411,11 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
             bytes[PAGE - 2],
             bytes[PAGE - 1],
         ]);
-        if digest == stored { Ok(()) } else { Err(Error::Checksum) }
+        if digest == stored {
+            Ok(())
+        } else {
+            Err(Error::Checksum)
+        }
     }
 
     fn find(&self, id: PageId) -> Option<usize> {
@@ -410,27 +424,37 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
 
     fn frame(&self, index: usize) -> Result<&Frame<PAGE>, Error> {
         let frame = self.frames.get(index).ok_or(Error::BadFrame)?;
-        if frame.page.is_none() { return Err(Error::BadFrame); }
+        if frame.page.is_none() {
+            return Err(Error::BadFrame);
+        }
         Ok(frame)
     }
 
     fn frame_mut_pinned(&mut self, index: usize) -> Result<&mut Frame<PAGE>, Error> {
         let frame = self.frames.get_mut(index).ok_or(Error::BadFrame)?;
-        if frame.page.is_none() { return Err(Error::BadFrame); }
-        if frame.pins == 0 { return Err(Error::NotPinned); }
+        if frame.page.is_none() {
+            return Err(Error::BadFrame);
+        }
+        if frame.pins == 0 {
+            return Err(Error::NotPinned);
+        }
         Ok(frame)
     }
 
     fn select_victim(&mut self) -> Result<usize, Error> {
         for step in 0..FRAMES {
             let index = (self.hand + step) % FRAMES;
-            if self.frames[index].page.is_none() { return Ok(index); }
+            if self.frames[index].page.is_none() {
+                return Ok(index);
+            }
         }
         for _ in 0..(FRAMES * 2) {
             let index = self.hand;
             self.hand = (self.hand + 1) % FRAMES;
             let frame = &mut self.frames[index];
-            if frame.pins > 0 { continue; }
+            if frame.pins > 0 {
+                continue;
+            }
             if frame.referenced {
                 frame.referenced = false;
                 continue;
@@ -442,13 +466,14 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
 }
 
 impl<const PAGE: usize, const FRAMES: usize> Default for Pool<PAGE, FRAMES> {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
 
     #[test]
     fn failed_load_restores_clock_selection_metadata() {
@@ -458,10 +483,7 @@ mod tests {
         pool.frames[frame].referenced = true;
         let hand = pool.hand;
 
-        assert_eq!(
-            pool.pin(2, |_| Err(()), |_, _| Ok(())),
-            Err(Error::Load)
-        );
+        assert_eq!(pool.pin(2, |_| Err(()), |_, _| Ok(())), Err(Error::Load));
         assert_eq!(pool.hand, hand);
         assert!(pool.frames[frame].referenced);
         assert_eq!(pool.page_id(frame), Ok(1));
@@ -485,15 +507,30 @@ mod tests {
     #[test]
     fn targeted_flush_preserves_residency_and_pin_count() {
         let mut pool: Pool<32, 2> = Pool::new();
-        let frame = pool.pin(41, |dst| { dst[0] = 0xA7; Ok(()) }, |_, _| Ok(())).unwrap();
+        let frame = pool
+            .pin(
+                41,
+                |dst| {
+                    dst[0] = 0xA7;
+                    Ok(())
+                },
+                |_, _| Ok(()),
+            )
+            .unwrap();
         pool.bytes_mut(frame).unwrap()[1] = 0x5C;
         let pins = pool.pins(frame).unwrap();
-        assert_eq!(pool.flush_frame(frame, |id, bytes| {
-            assert_eq!(id, 41);
-            assert_eq!(bytes[0..2], [0xA7, 0x5C]);
-            Ok(())
-        }), Ok(true));
-        assert_eq!(pool.flush_frame(frame, |_, _| panic!("clean frame must not flush")), Ok(false));
+        assert_eq!(
+            pool.flush_frame(frame, |id, bytes| {
+                assert_eq!(id, 41);
+                assert_eq!(bytes[0..2], [0xA7, 0x5C]);
+                Ok(())
+            }),
+            Ok(true)
+        );
+        assert_eq!(
+            pool.flush_frame(frame, |_, _| panic!("clean frame must not flush")),
+            Ok(false)
+        );
         assert_eq!(pool.page_id(frame), Ok(41));
         assert_eq!(pool.pins(frame).unwrap(), pins);
         assert!(!pool.is_dirty(frame).unwrap());
@@ -503,17 +540,29 @@ mod tests {
     #[test]
     fn failed_targeted_flush_keeps_frame_dirty_and_invalidation_is_guarded() {
         let mut pool: Pool<32, 1> = Pool::new();
-        let frame = pool.pin(9, |dst| { dst[0] = 0xD1; Ok(()) }, |_, _| Ok(())).unwrap();
+        let frame = pool
+            .pin(
+                9,
+                |dst| {
+                    dst[0] = 0xD1;
+                    Ok(())
+                },
+                |_, _| Ok(()),
+            )
+            .unwrap();
         pool.bytes_mut(frame).unwrap()[1] = 0xE2;
         assert_eq!(pool.invalidate(frame), Err(Error::Pinned));
         pool.unpin(frame).unwrap();
         assert_eq!(pool.invalidate(frame), Err(Error::Dirty));
         assert_eq!(pool.flush_frame(frame, |_, _| Err(())), Err(Error::Flush));
         assert!(pool.is_dirty(frame).unwrap());
-        assert_eq!(pool.flush_frame(frame, |_, bytes| {
-            assert_eq!(bytes[0..2], [0xD1, 0xE2]);
-            Ok(())
-        }), Ok(true));
+        assert_eq!(
+            pool.flush_frame(frame, |_, bytes| {
+                assert_eq!(bytes[0..2], [0xD1, 0xE2]);
+                Ok(())
+            }),
+            Ok(true)
+        );
         assert_eq!(pool.invalidate(frame), Ok(9));
         assert_eq!(pool.resident_count(), 0);
         assert_eq!(pool.bytes(frame), Err(Error::BadFrame));
@@ -522,7 +571,16 @@ mod tests {
     #[test]
     fn failed_eviction_flush_preserves_the_dirty_resident_page() {
         let mut pool: Pool<16, 1> = Pool::new();
-        let frame = pool.pin(7, |dst| { dst[0] = 0xA5; Ok(()) }, |_, _| Ok(())).unwrap();
+        let frame = pool
+            .pin(
+                7,
+                |dst| {
+                    dst[0] = 0xA5;
+                    Ok(())
+                },
+                |_, _| Ok(()),
+            )
+            .unwrap();
         pool.bytes_mut(frame).unwrap()[1] = 0x5A;
         pool.unpin(frame).unwrap();
         let hand = pool.hand;
@@ -540,16 +598,24 @@ mod tests {
     fn flush_all_keeps_partial_success_and_failure_state_consistent() {
         let mut pool: Pool<16, 2> = Pool::new();
         let first = pool
-            .pin(1, |dst| {
-                dst[0] = 1;
-                Ok(())
-            }, |_, _| Ok(()))
+            .pin(
+                1,
+                |dst| {
+                    dst[0] = 1;
+                    Ok(())
+                },
+                |_, _| Ok(()),
+            )
             .unwrap();
         let second = pool
-            .pin(2, |dst| {
-                dst[0] = 2;
-                Ok(())
-            }, |_, _| Ok(()))
+            .pin(
+                2,
+                |dst| {
+                    dst[0] = 2;
+                    Ok(())
+                },
+                |_, _| Ok(()),
+            )
             .unwrap();
         pool.bytes_mut(first).unwrap()[1] = 11;
         pool.bytes_mut(second).unwrap()[1] = 22;
