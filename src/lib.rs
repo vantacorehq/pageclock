@@ -63,6 +63,10 @@ pub enum Error {
     Flush,
     /// Pin count would overflow its u32 representation.
     PinOverflow,
+    /// The frame is pinned and cannot be invalidated.
+    Pinned,
+    /// A dirty frame must be flushed before it can be invalidated.
+    Dirty,
 }
 
 impl core::fmt::Display for Error {
@@ -75,6 +79,8 @@ impl core::fmt::Display for Error {
             Error::Load => "page load failed",
             Error::Flush => "dirty page flush failed",
             Error::PinOverflow => "frame pin count overflow",
+            Error::Pinned => "frame is pinned",
+            Error::Dirty => "dirty frame must be flushed before invalidation",
         })
     }
 }
@@ -292,6 +298,46 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
         Ok(flushed)
     }
 
+    /// Flush one resident frame without evicting it or changing its pin count.
+    ///
+    /// Returns false when the frame is already clean and true after a
+    /// successful writeback. A failed callback leaves the frame dirty.
+    pub fn flush_frame<F>(&mut self, index: usize, mut flush: F) -> Result<bool, Error>
+    where
+        F: FnMut(PageId, &[u8]) -> Result<(), ()>,
+    {
+        let frame = self.frame(index)?;
+        if !frame.dirty {
+            return Ok(false);
+        }
+        let id = frame.page.ok_or(Error::BadFrame)?;
+        flush(id, &frame.bytes).map_err(|_| Error::Flush)?;
+        self.frames[index].dirty = false;
+        self.flushes = self.flushes.saturating_add(1);
+        Ok(true)
+    }
+
+    /// Remove a clean, unpinned page from the pool immediately.
+    ///
+    /// Dirty frames must first pass through flush_frame or flush_all.
+    /// The returned page image is cleared so a later resident page cannot
+    /// observe bytes left by the invalidated page.
+    pub fn invalidate(&mut self, index: usize) -> Result<PageId, Error> {
+        let frame = self.frames.get(index).ok_or(Error::BadFrame)?;
+        let id = frame.page.ok_or(Error::BadFrame)?;
+        if frame.pins != 0 {
+            return Err(Error::Pinned);
+        }
+        if frame.dirty {
+            return Err(Error::Dirty);
+        }
+        let frame = &mut self.frames[index];
+        frame.bytes.fill(0);
+        frame.page = None;
+        frame.referenced = false;
+        Ok(id)
+    }
+
     /// Drop one pin. The page stays resident until the clock reuses the frame.
     pub fn unpin(&mut self, frame: usize) -> Result<(), Error> {
         let frame = self.frames.get_mut(frame).ok_or(Error::BadFrame)?;
@@ -434,6 +480,43 @@ mod tests {
         pool.pin(2, |_| Ok(()), |_, _| Ok(())).unwrap();
         assert_eq!(pool.stats().misses, u64::MAX);
         assert_eq!(pool.stats().evictions, u64::MAX);
+    }
+
+    #[test]
+    fn targeted_flush_preserves_residency_and_pin_count() {
+        let mut pool: Pool<32, 2> = Pool::new();
+        let frame = pool.pin(41, |dst| { dst[0] = 0xA7; Ok(()) }, |_, _| Ok(())).unwrap();
+        pool.bytes_mut(frame).unwrap()[1] = 0x5C;
+        let pins = pool.pins(frame).unwrap();
+        assert_eq!(pool.flush_frame(frame, |id, bytes| {
+            assert_eq!(id, 41);
+            assert_eq!(bytes[0..2], [0xA7, 0x5C]);
+            Ok(())
+        }), Ok(true));
+        assert_eq!(pool.flush_frame(frame, |_, _| panic!("clean frame must not flush")), Ok(false));
+        assert_eq!(pool.page_id(frame), Ok(41));
+        assert_eq!(pool.pins(frame).unwrap(), pins);
+        assert!(!pool.is_dirty(frame).unwrap());
+        assert_eq!(pool.stats().flushes, 1);
+    }
+
+    #[test]
+    fn failed_targeted_flush_keeps_frame_dirty_and_invalidation_is_guarded() {
+        let mut pool: Pool<32, 1> = Pool::new();
+        let frame = pool.pin(9, |dst| { dst[0] = 0xD1; Ok(()) }, |_, _| Ok(())).unwrap();
+        pool.bytes_mut(frame).unwrap()[1] = 0xE2;
+        assert_eq!(pool.invalidate(frame), Err(Error::Pinned));
+        pool.unpin(frame).unwrap();
+        assert_eq!(pool.invalidate(frame), Err(Error::Dirty));
+        assert_eq!(pool.flush_frame(frame, |_, _| Err(())), Err(Error::Flush));
+        assert!(pool.is_dirty(frame).unwrap());
+        assert_eq!(pool.flush_frame(frame, |_, bytes| {
+            assert_eq!(bytes[0..2], [0xD1, 0xE2]);
+            Ok(())
+        }), Ok(true));
+        assert_eq!(pool.invalidate(frame), Ok(9));
+        assert_eq!(pool.resident_count(), 0);
+        assert_eq!(pool.bytes(frame), Err(Error::BadFrame));
     }
 
     #[test]
