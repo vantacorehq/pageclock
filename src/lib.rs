@@ -528,10 +528,7 @@ mod tests {
         let hand = pool.hand;
         let stats = pool.stats();
 
-        assert_eq!(
-            pool.pin(8, |_| Ok(()), |_, _| Err(())),
-            Err(Error::Flush)
-        );
+        assert_eq!(pool.pin(8, |_| Ok(()), |_, _| Err(())), Err(Error::Flush));
         assert_eq!(pool.page_id(frame), Ok(7));
         assert_eq!(pool.bytes(frame).unwrap()[..2], [0xA5, 0x5A]);
         assert!(pool.is_dirty(frame).unwrap());
@@ -542,8 +539,18 @@ mod tests {
     #[test]
     fn flush_all_keeps_partial_success_and_failure_state_consistent() {
         let mut pool: Pool<16, 2> = Pool::new();
-        let first = pool.pin(1, |dst| { dst[0] = 1; Ok(()) }, |_, _| Ok(())).unwrap();
-        let second = pool.pin(2, |dst| { dst[0] = 2; Ok(()) }, |_, _| Ok(())).unwrap();
+        let first = pool
+            .pin(1, |dst| {
+                dst[0] = 1;
+                Ok(())
+            }, |_, _| Ok(()))
+            .unwrap();
+        let second = pool
+            .pin(2, |dst| {
+                dst[0] = 2;
+                Ok(())
+            }, |_, _| Ok(()))
+            .unwrap();
         pool.bytes_mut(first).unwrap()[1] = 11;
         pool.bytes_mut(second).unwrap()[1] = 22;
         pool.unpin_all();
@@ -553,7 +560,11 @@ mod tests {
         assert_eq!(
             pool.flush_all(|id, _| {
                 calls += 1;
-                if id == 2 { Err(()) } else { Ok(()) }
+                if id == 2 {
+                    Err(())
+                } else {
+                    Ok(())
+                }
             }),
             Err(Error::Flush)
         );
@@ -561,7 +572,10 @@ mod tests {
         assert!(!pool.is_dirty(first).unwrap());
         assert!(pool.is_dirty(second).unwrap());
         assert_eq!(pool.stats().flushes, 1);
-        assert_eq!([pool.pins(first).unwrap(), pool.pins(second).unwrap()], pins_before);
+        assert_eq!(
+            [pool.pins(first).unwrap(), pool.pins(second).unwrap()],
+            pins_before
+        );
 
         assert_eq!(pool.flush_all(|_, _| Ok(())), Ok(1));
         assert_eq!(pool.dirty_count(), 0);
