@@ -4,29 +4,41 @@
 
 # pageclock
 
-Clock-sweep buffer pool for fixed-size pages. Pure Rust. Zero dependencies. `no_std`.
+**A fixed-frame clock-sweep buffer pool in pure Rust.**
 
-A storage engine already has a log and a table. The page cache decides which page images stay resident, which are dirty, and which frame the clock may reuse. PostgreSQL uses a clock-sweep strategy for shared buffers; production systems add concurrency, I/O scheduling, and recovery machinery around the policy. `pageclock` isolates the single-threaded frame policy.
+`pageclock` isolates the page-cache frame policy: page identity, pin counts, reference bits, dirty state, writeback, and victim selection. It is dependency-free and `no_std`; storage I/O is supplied by the caller.
 
-This crate does not compete with a bump pointer or a slab. A page cache sits under them: the unit of I/O is a page, and the unit of correctness is a pin.
+A page cache is not an arena allocator. Its unit of residency is a page, and its correctness boundary is the pin: a pinned frame cannot be selected for eviction.
 
-## What it does
+## Frame lifecycle
 
-* Fixed frame table. `PAGE` and `FRAMES` are const generics. No allocation after [`Pool::new`](src/lib.rs).
-* Pin / unpin. A pinned frame is invisible to the clock.
-* Second chance. A hit sets a reference bit. The clock clears it once and only then reuses the frame.
-* Dirty tracking. [`Pool::bytes_mut`](src/lib.rs) marks the frame dirty. Eviction calls your `flush` with the exact image before the frame is reused.
-* Failed flush leaves the resident page in place. Failed load does not evict.
-* `Pool::flush_all` writes every resident dirty frame without evicting it or changing pin counts; use it for orderly shutdown.
-* CRC-32 trailer (ISO-HDLC) via [`Pool::seal`](src/lib.rs) / [`Pool::verify`](src/lib.rs). The known answer is tested. CRC detects accidental corruption; it is not a cryptographic authenticity check.
-* The directory is a scan of frame headers. There is no side hash table to desynchronise. A miss is dominated by your `load`, not by a few thousand header checks.
+```text
+pin hit  ──► increment pin count + set reference bit
+pin miss ──► choose free frame or sweep clock hand
+                  │
+                  ├─ pinned ───────────────► skip
+                  ├─ referenced ──────────► clear bit, give second chance
+                  └─ unreferenced ────────► candidate victim
+                                                │
+                                      dirty? ───┤
+                                       yes      no
+                                        │        │
+                                  flush image    reuse
+                                        │
+                                reuse only on Ok
+```
 
-## What it does not do
+## Capabilities
 
-* It is single-threaded. Put a lock around it if more than one thread pins.
-* `load` and `flush` must not re-enter the same pool. The pool is borrowed for the call.
-* It does not read disks, speak Raft, or write a WAL. You pass those in as callbacks. See `nexus-wal` and `quorumdb` if you want those layers.
-* It will not save you from forgetting a pin. An unpinned page is a candidate, not a leak.
+- Fixed frame table with `PAGE` and `FRAMES` const generics.
+- No allocation after `Pool::new`.
+- Pin/unpin tracking; pinned frames are invisible to the clock.
+- Second-chance eviction through a reference bit.
+- Dirty tracking: `bytes_mut` marks a frame dirty, and eviction passes the exact page image to the caller's flush callback.
+- Failed flush preserves the resident page. Failed load does not evict an existing page.
+- `flush_all` writes all dirty resident frames without eviction or pin-count changes.
+- CRC-32 (ISO-HDLC) trailer through `seal` and `verify`. This detects accidental corruption; it is not cryptographic authentication.
+- Directory lookup scans frame headers; there is no secondary hash index that can become inconsistent.
 
 ## Usage
 
@@ -42,10 +54,7 @@ fn main() -> Result<(), pageclock::Error> {
             dst.fill(0);
             Ok(())
         },
-        |page_id, image| {
-            let _ = (page_id, image);
-            Ok(())
-        },
+        |_page_id, _image| Ok(()),
     )?;
 
     pool.bytes_mut(frame)?[0] = 0xAB;
@@ -57,27 +66,23 @@ fn main() -> Result<(), pageclock::Error> {
 }
 ```
 
-`PAGE` must be at least 8 so a page can carry a payload and a 4-byte trailer. `FRAMES` must be at least 1. [`Pool::new`](src/lib.rs) panics otherwise.
+`PAGE` must be at least 8 bytes so the page can hold a payload and four-byte trailer. `FRAMES` must be at least 1; `Pool::new` panics otherwise.
 
-## Clock
+## Operational contract
 
-```text
-pin hit  -> pins += 1, referenced = true
-pin miss -> free frame, else walk from the hand:
-              pinned            skip
-              referenced        clear the bit, skip once
-              otherwise         this is the victim
-dirty victim -> flush(id, bytes) must return Ok before the frame is reused
-```
+- The pool is single-threaded. Add external synchronization before sharing it across threads.
+- `load` and `flush` callbacks must not re-enter the same pool while it is mutably borrowed.
+- The caller owns disk I/O, WAL integration, scheduling, and recovery.
+- A forgotten pin prevents that frame from becoming an eviction candidate.
 
-## Tests
+## Verification
 
 ```bash
 cargo test
 ```
 
-The suite also covers explicit shutdown flushing, partial flush failure, hits, pin counts, full-pool refusal, second chance, exact dirty bytes, failed load/flush, clean eviction, checksum tampering and a 200-step resident-image churn.
+Tests cover explicit shutdown flushing, partial flush failure, hits, pin counts, full-pool refusal, second chance, exact dirty bytes, failed load/flush, clean eviction, checksum tampering, and a 200-step resident-image churn sequence.
 
 ## License
 
-[MIT](LICENSE)
+MIT. See [LICENSE](LICENSE).
