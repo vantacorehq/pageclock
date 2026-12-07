@@ -77,8 +77,15 @@ fn second_chance_then_evict_the_cold_page() {
     let c = pool.pin(3, load_id(3), ok_flush).unwrap();
     assert_eq!(pool.page_id(c).unwrap(), 3);
     assert_eq!(pool.stats().evictions, 1);
-    assert!(pool.bytes(0).unwrap()[..8] == 3u64.to_le_bytes() || pool.bytes(1).unwrap()[..8] == 3u64.to_le_bytes());
-    let survivor = if pool.page_id(0).ok() == Some(2) { 0 } else { 1 };
+    assert!(
+        pool.bytes(0).unwrap()[..8] == 3u64.to_le_bytes()
+            || pool.bytes(1).unwrap()[..8] == 3u64.to_le_bytes()
+    );
+    let survivor = if pool.page_id(0).ok() == Some(2) {
+        0
+    } else {
+        1
+    };
     assert_eq!(pool.page_id(survivor).unwrap(), 2);
     assert_eq!(&pool.bytes(survivor).unwrap()[..8], &2u64.to_le_bytes());
 }
@@ -218,7 +225,16 @@ fn new_introspection_methods() {
     assert_eq!(pool.dirty_count(), 0);
     assert!(!pool.is_resident(1));
 
-    let f = pool.pin(1, |dst| { dst.fill(0); Ok(()) }, |_, _| Ok(())).unwrap();
+    let f = pool
+        .pin(
+            1,
+            |dst| {
+                dst.fill(0);
+                Ok(())
+            },
+            |_, _| Ok(()),
+        )
+        .unwrap();
     assert!(pool.is_resident(1));
     assert_eq!(pool.pin_count(f), Some(1));
     assert_eq!(pool.pinned_count(), 1);
