@@ -36,5 +36,7 @@ jobs:
           cargo audit --deny warnings
       - name: Test optimized release profile
         run: cargo test --release --all-targets
+      - name: Test documentation examples
+        run: cargo test --doc
       - name: Verify no-default-features build
         run: cargo check --no-default-features --lib
