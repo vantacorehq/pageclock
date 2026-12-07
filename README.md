@@ -36,6 +36,8 @@ pin miss ──► choose free frame or sweep clock hand
 - Second-chance eviction through a reference bit.
 - Dirty tracking: `bytes_mut` marks a frame dirty, and eviction passes the exact page image to the caller's flush callback.
 - Failed flush preserves the resident page. Failed load does not evict an existing page.
+- `flush_frame` writes one selected dirty frame without eviction or pin-count changes; failed writeback preserves dirty state.
+- `invalidate` immediately releases a clean, unpinned frame and zeroes its page bytes; pinned or dirty frames are rejected.
 - `flush_all` writes all dirty resident frames without eviction or pin-count changes.
 - CRC-32 (ISO-HDLC) trailer through `seal` and `verify`. This detects accidental corruption; it is not cryptographic authentication.
 - Directory lookup scans frame headers; there is no secondary hash index that can become inconsistent.
