@@ -1,24 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500" role="img" aria-labelledby="t d">
-<title id="t">pageclock — clock-sweep buffer pool</title><desc id="d">A fixed frame array with pin counts, reference bits, dirty-page writeback and a sweeping eviction hand.</desc>
-<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0a0c0a"/><stop offset=".55" stop-color="#181a15"/><stop offset="1" stop-color="#090b09"/></linearGradient><linearGradient id="copper" x2="1"><stop stop-color="#713d25"/><stop offset=".5" stop-color="#d58a59"/><stop offset="1" stop-color="#79452c"/></linearGradient><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#c1b39b" stroke-opacity=".04"/></pattern></defs>
-<rect width="1600" height="500" fill="url(#bg)"/><rect width="1600" height="500" fill="url(#grid)"/><path d="M64 42H1536M64 458H1536" stroke="#75543e" stroke-opacity=".55"/>
-<g fill="#b18b70" font-family="monospace" font-size="12" letter-spacing="3"><text x="78" y="78">VANTACORE SYSTEMS / STORAGE MEMORY</text><text x="1522" y="78" text-anchor="end">FRAME REPLACEMENT POLICY</text></g>
-<text x="76" y="220" fill="#f0eee8" font-family="Arial,sans-serif" font-size="90" font-weight="700" letter-spacing="-3">PAGECLOCK</text>
-<text x="82" y="270" fill="#b7b3a8" font-family="monospace" font-size="16" letter-spacing="2">CLOCK-SWEEP BUFFER POOL / PIN-AWARE EVICTION</text>
-<path d="M82 306H620" stroke="url(#copper)" stroke-width="2"/>
-<g fill="#93877a" font-family="monospace" font-size="10" letter-spacing="2"><text x="82" y="340">FIXED FRAMES</text><text x="250" y="340">DIRTY WRITEBACK</text><text x="465" y="340">SECOND CHANCE</text></g>
-<g transform="translate(790 105)">
- <rect x="0" y="0" width="690" height="280" fill="#0e120f" stroke="#81614b"/>
- <g fill="#171d17" stroke="#5a6755"><rect x="28" y="42" width="92" height="116"/><rect x="134" y="42" width="92" height="116"/><rect x="240" y="42" width="92" height="116"/><rect x="346" y="42" width="92" height="116"/><rect x="452" y="42" width="92" height="116"/><rect x="558" y="42" width="104" height="116"/></g>
- <g fill="#a9b49e" font-family="monospace" font-size="10" text-anchor="middle"><text x="74" y="72">FRAME 00</text><text x="180" y="72">FRAME 01</text><text x="286" y="72">FRAME 02</text><text x="392" y="72">FRAME 03</text><text x="498" y="72">FRAME 04</text><text x="610" y="72">FRAME 05</text></g>
- <g stroke="#8d9a83" fill="none"><path d="M48 92H100M154 92H206M260 92H312M366 92H418M472 92H524M578 92H642"/></g>
- <g fill="#d58a59"><circle cx="74" cy="130" r="6"/><circle cx="286" cy="130" r="6"/><circle cx="498" cy="130" r="6"/></g>
- <g fill="#6d7768"><circle cx="180" cy="130" r="6"/><circle cx="392" cy="130" r="6"/><circle cx="610" cy="130" r="6"/></g>
- <path d="M74 26C220 -14 490 -14 610 26" fill="none" stroke="url(#copper)" stroke-width="2"/><path d="M601 18L612 26L598 31" fill="none" stroke="#d58a59" stroke-width="2"/>
- <text x="342" y="18" fill="#c18b68" font-family="monospace" font-size="10" text-anchor="middle" letter-spacing="2">CLOCK HAND / SECOND-CHANCE SCAN</text>
- <path d="M28 190H662" stroke="#544d40" stroke-dasharray="4 7"/>
- <g fill="#9d9889" font-family="monospace" font-size="10" letter-spacing="1"><text x="28" y="216">PINNED: SKIP</text><text x="250" y="216">REFERENCED: CLEAR BIT</text><text x="662" y="216" text-anchor="end">UNREFERENCED: EVICT</text></g>
- <text x="345" y="254" fill="#8c806d" font-family="monospace" font-size="10" text-anchor="middle">DIRTY VICTIM → FLUSH → REUSE ONLY ON SUCCESS</text>
-</g>
-<text x="82" y="426" fill="#776b5c" font-family="monospace" font-size="10" letter-spacing="2">PURE RUST  /  ZERO DEPENDENCIES  /  no_std  /  CALLER-OWNED I/O</text>
-</svg>
+<title id="t">pageclock — clock-sweep buffer pool</title><desc id="d">A mechanical clock hand sweeps across pinned and evictable cache frames.</desc>
+<rect width="1600" height="500" fill="#101a27"/><circle cx="1210" cy="245" r="230" fill="#17283a" stroke="#52677f" stroke-width="2"/><circle cx="1210" cy="245" r="184" fill="none" stroke="#6d8398" stroke-width="2" stroke-dasharray="2 16"/><circle cx="1210" cy="245" r="126" fill="none" stroke="#344e66" stroke-width="34"/><path d="M1210 245L1334 112" stroke="#e2b35e" stroke-width="8" stroke-linecap="round"/><circle cx="1210" cy="245" r="17" fill="#e2b35e"/><g fill="#b8cce0" font-family="monospace" font-size="12"><text x="1200" y="36">0</text><text x="1415" y="252">1</text><text x="1200" y="460">2</text><text x="1000" y="252">3</text></g><g fill="#e2b35e"><circle cx="1210" cy="61" r="10"/><circle cx="1394" cy="245" r="10"/><circle cx="1210" cy="429" r="10"/></g><text x="82" y="82" fill="#93aac0" font-family="monospace" font-size="13" letter-spacing="4">STORAGE ENGINEERING / FRAME REPLACEMENT</text><text x="82" y="224" fill="#f0f4f8" font-family="Arial,sans-serif" font-size="104" font-weight="800" letter-spacing="-7">pageclock</text><text x="88" y="276" fill="#a8b9ca" font-family="monospace" font-size="16" letter-spacing="2">SECOND CHANCE, NOT BLIND EVICTION.</text><path d="M88 326H730" stroke="#e2b35e" stroke-width="3"/><text x="88" y="378" fill="#7f95a9" font-family="monospace" font-size="12" letter-spacing="2">PIN COUNTS / DIRTY WRITEBACK / CLOCK HAND</text></svg>
