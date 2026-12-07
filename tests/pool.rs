@@ -99,14 +99,10 @@ fn dirty_eviction_flushes_exact_bytes() {
 
     let mut flushed = None;
     let frame = pool
-        .pin(
-            2,
-            load_id(2),
-            |id, bytes| {
-                flushed = Some((id, bytes[..4].to_vec()));
-                Ok(())
-            },
-        )
+        .pin(2, load_id(2), |id, bytes| {
+            flushed = Some((id, bytes[..4].to_vec()));
+            Ok(())
+        })
         .unwrap();
     assert_eq!(flushed, Some((1, vec![9, 9, 9, 9])));
     assert_eq!(pool.stats().flushes, 1);
@@ -291,4 +287,3 @@ fn flush_all_stops_on_failure_and_keeps_failed_page_dirty() {
     assert!(pool.is_dirty(second).unwrap());
     assert_eq!(pool.stats().flushes, 1);
 }
-
