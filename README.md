@@ -68,7 +68,7 @@ fn main() -> Result<(), pageclock::Error> {
 }
 ```
 
-`PAGE` must be at least 8 bytes so the page can hold a payload and four-byte trailer. `FRAMES` must be at least 1; `Pool::new` panics otherwise.
+`PAGE` must be at least 8 bytes so the page can hold a payload and four-byte trailer. `FRAMES` must be at least 1. `Pool::new` panics for invalid const parameters; use `Pool::try_new()` at generic/configuration boundaries to receive `Error::InvalidConfig` instead.
 
 ## Operational contract
 
