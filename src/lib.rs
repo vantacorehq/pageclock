@@ -81,6 +81,7 @@ impl core::fmt::Display for Error {
             Error::PinOverflow => "frame pin count overflow",
             Error::Pinned => "frame is pinned",
             Error::Dirty => "dirty frame must be flushed before invalidation",
+            Error::InvalidConfig => "page size must be at least 8 bytes and frame count must be non-zero",
         })
     }
 }
@@ -138,11 +139,21 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
     ///
     /// # Panics
     ///
-    /// Panics if `FRAMES == 0` or `PAGE < 8`.
+    /// Panics if `FRAMES == 0` or `PAGE < 8`. Use `try_new` when
+    /// configuration is not statically guaranteed.
     pub fn new() -> Self {
-        assert!(FRAMES > 0, "pageclock needs at least one frame");
-        assert!(PAGE >= 8, "pageclock pages must be at least 8 bytes");
-        Self {
+        Self::try_new().expect("invalid pageclock pool configuration")
+    }
+
+    /// Fallible constructor for configurations supplied at a generic boundary.
+    ///
+    /// Returns `Error::InvalidConfig` when the page cannot hold its checksum
+    /// trailer or when the pool has no frames.
+    pub fn try_new() -> Result<Self, Error> {
+        if FRAMES == 0 || PAGE < 8 {
+            return Err(Error::InvalidConfig);
+        }
+        Ok(Self {
             frames: [Frame::empty(); FRAMES],
             scratch: [0; PAGE],
             hand: 0,
@@ -150,7 +161,7 @@ impl<const PAGE: usize, const FRAMES: usize> Pool<PAGE, FRAMES> {
             misses: 0,
             evictions: 0,
             flushes: 0,
-        }
+        })
     }
 
     pub const fn page_size(&self) -> usize {
