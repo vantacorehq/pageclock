@@ -67,6 +67,8 @@ pub enum Error {
     Pinned,
     /// A dirty frame must be flushed before it can be invalidated.
     Dirty,
+    /// Page size must be at least 8 bytes and frame count must be non-zero.
+    InvalidConfig,
 }
 
 impl core::fmt::Display for Error {
