@@ -81,7 +81,9 @@ impl core::fmt::Display for Error {
             Error::PinOverflow => "frame pin count overflow",
             Error::Pinned => "frame is pinned",
             Error::Dirty => "dirty frame must be flushed before invalidation",
-            Error::InvalidConfig => "page size must be at least 8 bytes and frame count must be non-zero",
+            Error::InvalidConfig => {
+                "page size must be at least 8 bytes and frame count must be non-zero"
+            }
         })
     }
 }
