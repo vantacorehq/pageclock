@@ -1,3 +1,10 @@
+#[test]
+fn fallible_constructor_rejects_invalid_const_configuration() {
+    assert!(matches!(Pool::<7, 1>::try_new(), Err(Error::InvalidConfig)));
+    assert!(matches!(Pool::<8, 0>::try_new(), Err(Error::InvalidConfig)));
+    assert!(Pool::<8, 1>::try_new().is_ok());
+}
+
 use pageclock::{Error, Pool};
 
 fn load_id(id: u64) -> impl FnOnce(&mut [u8]) -> Result<(), ()> {
