@@ -1,6 +1,6 @@
 [package]
 name = "pageclock"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
 description = "Clock-sweep buffer pool for fixed-size pages. Pins, dirty tracking, second chance, CRC32. Pure Rust, zero dependencies, no_std."
