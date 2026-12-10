@@ -41,7 +41,7 @@
 
 mod crc;
 
-pub use crc::crc32;
+pub use crc::{crc32, Crc32};
 
 /// Caller-chosen page identity. The pool does not interpret it.
 pub type PageId = u64;
