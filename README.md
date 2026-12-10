@@ -33,6 +33,7 @@ pin miss -> choose a free frame or sweep the clock hand
 - `flush_frame` and `flush_all` write dirty frames without changing pin counts or evicting them.
 - `invalidate` releases only clean, unpinned frames and zeroes their page bytes.
 - CRC-32 (ISO-HDLC) trailer support through `seal` and `verify`.
+- One-shot and incremental CRC-32 APIs (`crc32` and `Crc32`) for checksumming streamed page chunks.
 
 CRC-32 detects accidental corruption; it is not cryptographic authentication. Directory lookup scans frame headers rather than maintaining a secondary hash index.
 
