@@ -294,3 +294,97 @@ fn flush_all_stops_on_failure_and_keeps_failed_page_dirty() {
     assert!(pool.is_dirty(second).unwrap());
     assert_eq!(pool.stats().flushes, 1);
 }
+
+
+#[test]
+fn deterministic_clock_eviction_churn_preserves_reference_page_images() {
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+
+    let mut pool: Pool<64, 4> = Pool::new();
+    let backing = RefCell::new(BTreeMap::<u64, Vec<u8>>::new());
+    let mut expected = BTreeMap::<u64, Vec<u8>>::new();
+    let mut state = 0x243f_6a88_85a3_08d3u64;
+
+    for step in 0..20_000u64 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        let id = (state >> 11) % 97;
+        let initial = expected.entry(id).or_insert_with(|| {
+            (0..64)
+                .map(|index| (id.wrapping_mul(37).wrapping_add(index as u64 * 13)) as u8)
+                .collect()
+        }).clone();
+
+        let frame = pool.pin(
+            id,
+            |destination| {
+                if let Some(saved) = backing.borrow().get(&id) {
+                    destination.copy_from_slice(saved);
+                } else {
+                    destination.copy_from_slice(&initial);
+                }
+                Ok(())
+            },
+            |evicted_id, bytes| {
+                assert_eq!(
+                    expected.get(&evicted_id).map(Vec::as_slice),
+                    Some(bytes),
+                    "writeback image diverged for page {evicted_id} at step {step}"
+                );
+                backing.borrow_mut().insert(evicted_id, bytes.to_vec());
+                Ok(())
+            },
+        ).unwrap();
+
+        assert_eq!(
+            pool.bytes(frame).unwrap(),
+            expected.get(&id).unwrap().as_slice(),
+            "loaded image diverged for page {id} at step {step}"
+        );
+
+        if state & 7 == 0 {
+            let offset = ((state >> 32) as usize) % 64;
+            pool.bytes_mut(frame).unwrap()[offset] ^= ((state >> 48) as u8) | 1;
+            expected.insert(id, pool.bytes(frame).unwrap().to_vec());
+        }
+
+        pool.unpin(frame).unwrap();
+        assert_eq!(pool.pinned_count(), 0);
+        assert!(pool.resident_count() <= 4);
+        assert!(pool.dirty_count() <= pool.resident_count());
+    }
+
+    pool.flush_all(|id, bytes| {
+        assert_eq!(
+            expected.get(&id).map(Vec::as_slice),
+            Some(bytes),
+            "final writeback image diverged for page {id}"
+        );
+        backing.borrow_mut().insert(id, bytes.to_vec());
+        Ok(())
+    }).unwrap();
+
+    for id in 0..97u64 {
+        let initial = expected.get(&id).unwrap().clone();
+        let frame = pool.pin(
+            id,
+            |destination| {
+                if let Some(saved) = backing.borrow().get(&id) {
+                    destination.copy_from_slice(saved);
+                } else {
+                    destination.copy_from_slice(&initial);
+                }
+                Ok(())
+            },
+            |evicted_id, bytes| {
+                assert_eq!(expected.get(&evicted_id).map(Vec::as_slice), Some(bytes));
+                backing.borrow_mut().insert(evicted_id, bytes.to_vec());
+                Ok(())
+            },
+        ).unwrap();
+        assert_eq!(pool.bytes(frame).unwrap(), expected.get(&id).unwrap().as_slice());
+        pool.unpin(frame).unwrap();
+    }
+}
