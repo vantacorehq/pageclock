@@ -315,9 +315,7 @@ fn deterministic_clock_eviction_churn_preserves_reference_page_images() {
             .entry(id)
             .or_insert_with(|| {
                 (0..64)
-                    .map(|index| {
-                        (id.wrapping_mul(37).wrapping_add(index as u64 * 13)) as u8
-                    })
+                    .map(|index| (id.wrapping_mul(37).wrapping_add(index as u64 * 13)) as u8)
                     .collect()
             })
             .clone();
@@ -388,10 +386,7 @@ fn deterministic_clock_eviction_churn_preserves_reference_page_images() {
                     Ok(())
                 },
                 |evicted_id, bytes| {
-                    assert_eq!(
-                        expected.get(&evicted_id).map(Vec::as_slice),
-                        Some(bytes)
-                    );
+                    assert_eq!(expected.get(&evicted_id).map(Vec::as_slice), Some(bytes));
                     backing.borrow_mut().insert(evicted_id, bytes.to_vec());
                     Ok(())
                 },
