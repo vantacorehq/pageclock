@@ -295,7 +295,6 @@ fn flush_all_stops_on_failure_and_keeps_failed_page_dirty() {
     assert_eq!(pool.stats().flushes, 1);
 }
 
-
 #[test]
 fn deterministic_clock_eviction_churn_preserves_reference_page_images() {
     use std::cell::RefCell;
