@@ -491,6 +491,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn constructors_reject_invalid_const_generic_configurations() {
+        assert_eq!(Pool::<7, 1>::try_new().err(), Some(Error::InvalidConfig));
+        assert_eq!(Pool::<8, 0>::try_new().err(), Some(Error::InvalidConfig));
+        assert!(Pool::<8, 1>::try_new().is_ok());
+    }
+
+    #[test]
+    fn repeated_pin_hits_existing_page_without_reloading_or_flushing() {
+        let mut pool: Pool<32, 2> = Pool::new();
+        let first = pool
+            .pin(77, |dst| { dst[0] = 0xA4; Ok(()) }, |_, _| panic!("no eviction"))
+            .unwrap();
+        let second = pool
+            .pin(77, |_| panic!("resident page must not reload"), |_, _| panic!("no eviction"))
+            .unwrap();
+
+        assert_eq!(first, second);
+        assert_eq!(pool.pins(first).unwrap(), 2);
+        assert_eq!(pool.bytes(first).unwrap()[0], 0xA4);
+        assert_eq!(pool.stats(), Stats { hits: 1, misses: 1, evictions: 0, flushes: 0 });
+    }
+
+    #[test]
+    fn page_checksum_seal_verify_and_corruption_detection() {
+        let mut pool: Pool<32, 1> = Pool::new();
+        let frame = pool.pin(5, |dst| { dst[..4].copy_from_slice(b"data"); Ok(()) }, |_, _| Ok(())).unwrap();
+        pool.seal(frame).unwrap();
+        assert_eq!(pool.verify(frame), Ok(()));
+
+        pool.bytes_mut(frame).unwrap()[0] ^= 0xFF;
+        assert_eq!(pool.verify(frame), Err(Error::Checksum));
+    }
+
+    #[test]
     fn failed_load_restores_clock_selection_metadata() {
         let mut pool: Pool<16, 1> = Pool::new();
         let frame = pool.pin(1, |_| Ok(()), |_, _| Ok(())).unwrap();
