@@ -1,5 +1,9 @@
 # pageclock
 
+
+<p align="center">
+  <img src="docs/architecture.svg" alt="Buffer-pool frame lifecycle" width="100%">
+</p>
 A fixed-frame clock-sweep buffer pool in pure Rust.
 
 `pageclock` implements the page-cache frame policy independently of storage I/O. It tracks page identity, pin counts, reference bits, dirty state, writeback, and victim selection. The crate is dependency-free and `no_std`; callers provide the load and flush operations.
