@@ -80,9 +80,10 @@ fn main() -> Result<(), pageclock::Error> {
 
 ```bash
 cargo test
+cargo bench --bench pool
 ```
 
-Tests cover explicit shutdown flushing, partial flush failure, hits, pin counts, full-pool refusal, second chance, exact dirty bytes, failed load/flush, clean eviction, checksum tampering, and resident-image churn.
+Tests cover explicit shutdown flushing, partial flush failure, hits, pin counts, full-pool refusal, second chance, exact dirty bytes, failed load/flush, clean eviction, checksum tampering, and resident-image churn. The benchmark measures resident hits and clock-sweep churn over 51 rounds, reporting p50/p99 per-operation latency and p50 throughput. CI archives the release measurements from Ubuntu; callbacks are deterministic in-memory fixtures, not filesystem I/O.
 
 ## License
 
