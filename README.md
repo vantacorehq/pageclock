@@ -83,7 +83,7 @@ cargo test
 cargo bench --bench pool
 ```
 
-Tests cover explicit shutdown flushing, partial flush failure, hits, pin counts, full-pool refusal, second chance, exact dirty bytes, failed load/flush, clean eviction, checksum tampering, and resident-image churn. The benchmark measures resident hits and clock-sweep churn over 51 rounds, reporting p50/p99 per-operation latency and p50 throughput. CI archives the release measurements from Ubuntu; callbacks are deterministic in-memory fixtures, not filesystem I/O.
+Tests cover explicit shutdown flushing, partial flush failure, hits, pin counts, full-pool refusal, second chance, exact dirty bytes, failed load/flush, clean eviction, checksum tampering, and resident-image churn. The benchmark measures resident hits and clock-sweep churn over 51 rounds, reporting nearest-rank p50/p99 per-operation latency and p50 throughput (p99 is the maximum of the 51 measured rounds, so treat it as a smoke estimate rather than an SLO percentile). CI archives the release measurements from Ubuntu; callbacks are deterministic in-memory fixtures, not filesystem I/O.
 
 ## License
 
