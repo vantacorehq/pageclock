@@ -38,5 +38,15 @@ jobs:
         run: cargo test --release --all-targets
       - name: Test documentation examples
         run: cargo test --doc
+      - name: Run page-cache throughput and latency benchmark
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo bench --bench pool | tee pageclock-benchmark.txt
+      - name: Upload page-cache benchmark measurements
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pageclock-benchmarks
+          path: pageclock-benchmark.txt
+          retention-days: 30
       - name: Verify no-default-features build
         run: cargo check --no-default-features --lib
