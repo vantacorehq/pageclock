@@ -33,7 +33,16 @@ fn report(name: &str, p50: Duration, p99: Duration) {
 fn main() {
     let (hit_p50, hit_p99) = measure(|| {
         let mut pool: Pool<4096, 256> = Pool::new();
-        let frame = pool.pin(7, |bytes| { bytes.fill(7); Ok(()) }, |_, _| Ok(())).unwrap();
+        let frame = pool
+            .pin(
+                7,
+                |bytes| {
+                    bytes.fill(7);
+                    Ok(())
+                },
+                |_, _| Ok(()),
+            )
+            .unwrap();
         pool.unpin(frame).unwrap();
         for _ in 0..OPS {
             let frame = pool.pin(7, |_| Ok(()), |_, _| Ok(())).unwrap();
@@ -45,11 +54,19 @@ fn main() {
         let mut pool: Pool<4096, 256> = Pool::new();
         for operation in 0..OPS {
             let id = (operation % 512) as u64;
-            let frame = pool.pin(
-                id,
-                |bytes| { bytes.fill(id as u8); Ok(()) },
-                |_, bytes| { std::hint::black_box(bytes[0]); Ok(()) },
-            ).unwrap();
+            let frame = pool
+                .pin(
+                    id,
+                    |bytes| {
+                        bytes.fill(id as u8);
+                        Ok(())
+                    },
+                    |_, bytes| {
+                        std::hint::black_box(bytes[0]);
+                        Ok(())
+                    },
+                )
+                .unwrap();
             std::hint::black_box(pool.bytes(frame).unwrap()[0]);
             pool.unpin(frame).unwrap();
         }
