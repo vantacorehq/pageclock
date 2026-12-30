@@ -11,3 +11,7 @@ keywords = ["buffer-pool", "clock", "no_std", "database", "pages", "cache"]
 exclude = [".github/"]
 
 [dependencies]
+
+[[bench]]
+name = "pool"
+harness = false
