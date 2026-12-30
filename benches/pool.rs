@@ -1,7 +1,7 @@
 use pageclock::Pool;
 use std::time::{Duration, Instant};
 
-const OPS: usize = 100_000;
+const OPS: usize = 10_000;
 const ROUNDS: usize = 51;
 
 fn percentile(samples: &mut [Duration], p: usize) -> Duration {
