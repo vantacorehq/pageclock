@@ -30,7 +30,7 @@ fn report(name: &str, p50: Duration, p99: Duration) {
     );
 }
 
-fn main() {
+fn run_benchmarks() {
     let (hit_p50, hit_p99) = measure(|| {
         let mut pool: Pool<4096, 256> = Pool::new();
         let frame = pool
@@ -75,4 +75,17 @@ fn main() {
     report("resident-hit", hit_p50, hit_p99);
     report("clock-churn", churn_p50, churn_p99);
     println!("scope=in-memory frame policy; callbacks are deterministic no-I/O fixtures");
+}
+
+fn main() {
+    // A 256-frame pool contains slightly over 1 MiB of page storage. Windows
+    // gives the process main thread a comparatively small default stack, so
+    // run this stack-resident benchmark fixture on an explicitly sized thread.
+    std::thread::Builder::new()
+        .name("pageclock-benchmark".into())
+        .stack_size(8 * 1024 * 1024)
+        .spawn(run_benchmarks)
+        .expect("starting benchmark thread")
+        .join()
+        .expect("benchmark thread panicked");
 }
