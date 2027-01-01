@@ -1,38 +1,35 @@
-name: Rust Format
+name: Rust Format Verification
 on:
   push:
     branches: [main]
     paths:
       - "**/*.rs"
       - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/format.yml"
+  pull_request:
+    paths:
+      - "**/*.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/format.yml"
   workflow_dispatch:
+
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: rust-format-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   format:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: Apply rustfmt and commit latest main revision
-        shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-            cargo fmt --all
-            if git diff --quiet; then
-              echo "Rust sources are already formatted."
-              exit 0
-            fi
-            git add -u
-            git commit -m "chore: apply rustfmt formatting"
-            if git push origin HEAD:main; then exit 0; fi
-            sleep 2
-          done
-          exit 1
+      - name: Verify formatting without modifying repository contents
+        run: cargo fmt --all -- --check
